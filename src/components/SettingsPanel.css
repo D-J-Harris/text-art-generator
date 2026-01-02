@@ -1,0 +1,290 @@
+/* SettingsPanel Component Styles */
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  background: #1a1a1a;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.settings-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: #222;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  width: 100%;
+  text-align: left;
+}
+
+.settings-panel-header:hover {
+  background: #2a2a2a;
+}
+
+.settings-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.settings-panel-icon {
+  width: 18px;
+  height: 18px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.settings-panel-chevron {
+  width: 20px;
+  height: 20px;
+  color: rgba(255, 255, 255, 0.5);
+  transition: transform 0.2s ease-out;
+}
+
+.settings-panel-chevron.collapsed {
+  transform: rotate(-90deg);
+}
+
+.settings-panel-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  max-height: 1000px;
+  opacity: 1;
+  transition: max-height 0.3s ease-out, opacity 0.2s ease-out, padding 0.3s ease-out;
+}
+
+.settings-panel.collapsed .settings-panel-content {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.settings-label {
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.9em;
+}
+
+.settings-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.settings-value {
+  font-size: 0.85em;
+  color: rgba(255, 255, 255, 0.6);
+  font-family: monospace;
+}
+
+.settings-select {
+  padding: 0.5rem 0.75rem;
+  background: #2a2a2a;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.settings-select:hover {
+  border-color: #555;
+}
+
+.settings-select:focus {
+  outline: none;
+  border-color: #646cff;
+}
+
+.settings-slider {
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #333;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.settings-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: #646cff;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.1s, background-color 0.2s;
+}
+
+.settings-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  background: #5558e3;
+}
+
+.settings-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: #646cff;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.settings-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75em;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.settings-hint {
+  font-size: 0.8em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.settings-hint.warning {
+  color: #ffc107;
+}
+
+/* Background Color Presets */
+.settings-color-presets {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.settings-color-preset {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 2px solid #444;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.1s;
+  overflow: hidden;
+}
+
+.settings-color-preset:hover {
+  border-color: #666;
+  transform: scale(1.05);
+}
+
+.settings-color-preset.selected {
+  border-color: #646cff;
+  box-shadow: 0 0 0 2px rgba(100, 108, 255, 0.3);
+}
+
+.settings-color-preset .transparent-pattern {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(45deg, #666 25%, transparent 25%),
+    linear-gradient(-45deg, #666 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #666 75%),
+    linear-gradient(-45deg, transparent 75%, #666 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
+}
+
+.settings-color-preset .check-icon {
+  position: absolute;
+  inset: 0;
+  padding: 6px;
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+
+.settings-color-preset[style*="background-color: rgb(255, 255, 255)"] .check-icon,
+.settings-color-preset[style*="background-color: #ffffff"] .check-icon {
+  color: #333;
+}
+
+/* Custom Color Picker */
+.settings-custom-color {
+  margin-top: 0.5rem;
+}
+
+.settings-custom-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9em;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.settings-color-picker {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  background: none;
+}
+
+.settings-color-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.settings-color-picker::-webkit-color-swatch {
+  border: 1px solid #444;
+  border-radius: 4px;
+}
+
+.settings-color-value {
+  font-family: monospace;
+  font-size: 0.85em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Reset Button */
+.settings-reset-btn {
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.85em;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.settings-reset-btn:hover {
+  border-color: #646cff;
+  color: #646cff;
+  background: rgba(100, 108, 255, 0.1);
+}
+
+/* Mobile adjustments */
+@media (max-width: 767px) {
+  .settings-panel-header {
+    padding: 1rem;
+  }
+
+  .settings-panel-title {
+    font-size: 1rem;
+  }
+
+  .settings-color-preset {
+    width: 40px;
+    height: 40px;
+  }
+}
