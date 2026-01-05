@@ -2,13 +2,13 @@
  * SettingsPanel Component
  *
  * Provides controls for font family, font size, background color,
- * brightness, and contrast. Features auto font-size decrease logic
- * and collapsible behavior on mobile.
+ * brightness, and contrast.
  */
 
 import { useState, useCallback, useEffect, type ChangeEvent } from 'react';
 import { calculateMinChars } from '../utils/imageUtils';
 import type { AppSettings } from '../types';
+import { IMAGE_CONSTRAINTS } from '../types';
 import './SettingsPanel.css';
 
 interface SettingsPanelProps {
@@ -26,17 +26,17 @@ const FONT_OPTIONS = [
   { value: "'Consolas', monospace", label: 'Consolas' },
   { value: "'SF Mono', monospace", label: 'SF Mono' },
   { value: "'Menlo', monospace", label: 'Menlo' },
+  { value: "'Marker Felt', fantasy", label: 'Marker Felt' },
+  { value: "'Impact', fantasy", label: 'Impact' },
 ];
 
 const BACKGROUND_PRESETS = [
   { value: '#000000', label: 'Black' },
   { value: '#ffffff', label: 'White' },
-  { value: '#1a1a1a', label: 'Dark Gray' },
-  { value: '#f5f5f5', label: 'Light Gray' },
   { value: 'transparent', label: 'Transparent' },
 ];
 
-const MIN_FONT_SIZE = 4;
+const MIN_FONT_SIZE = 8;
 const MAX_FONT_SIZE = 24;
 
 export function SettingsPanel({
@@ -46,27 +46,11 @@ export function SettingsPanel({
   imageHeight,
   textLength,
 }: SettingsPanelProps) {
-  // Initialize collapsed state based on current viewport
-  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < 768);
   const [customColor, setCustomColor] = useState(
     BACKGROUND_PRESETS.some(p => p.value === settings.backgroundColor)
       ? '#333333'
       : settings.backgroundColor
   );
-
-  // Update collapsed state on viewport resize (only for mobile threshold crossing)
-  useEffect(() => {
-    const handleResize = () => {
-      const isMobile = window.innerWidth < 768;
-      // Auto-collapse when crossing to mobile, but don't auto-expand on desktop
-      if (isMobile) {
-        setIsCollapsed(true);
-      }
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   // Auto-decrease font size when hitting character limit
   useEffect(() => {
@@ -77,7 +61,6 @@ export function SettingsPanel({
     // If text is insufficient at current font size, try to find a smaller font that works
     if (textLength < minChars && settings.fontSize > MIN_FONT_SIZE) {
       // Calculate what font size would make the text fit
-      // This is an approximation - smaller font = more characters fit
       for (let testSize = settings.fontSize - 1; testSize >= MIN_FONT_SIZE; testSize--) {
         const charsAtSize = calculateMinChars(imageWidth, imageHeight, testSize);
         if (textLength >= charsAtSize) {
@@ -94,7 +77,6 @@ export function SettingsPanel({
 
   const handleFontSizeChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     const newSize = Number(e.target.value);
-    // Enforce minimum font size
     onSettingsChange('fontSize', Math.max(MIN_FONT_SIZE, newSize));
   }, [onSettingsChange]);
 
@@ -121,18 +103,13 @@ export function SettingsPanel({
     onSettingsChange('contrast', 100);
   }, [onSettingsChange]);
 
-  const toggleCollapse = useCallback(() => {
-    setIsCollapsed(prev => !prev);
-  }, []);
+  const handleTargetResolutionChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+    onSettingsChange('targetResolution', Number(e.target.value));
+  }, [onSettingsChange]);
 
   return (
-    <div className={`settings-panel ${isCollapsed ? 'collapsed' : ''}`}>
-      <button
-        type="button"
-        className="settings-panel-header"
-        onClick={toggleCollapse}
-        aria-expanded={!isCollapsed}
-      >
+    <div className="settings-panel">
+      <div className="settings-panel-header">
         <span className="settings-panel-title">
           <svg
             className="settings-panel-icon"
@@ -146,16 +123,7 @@ export function SettingsPanel({
           </svg>
           Settings
         </span>
-        <svg
-          className={`settings-panel-chevron ${isCollapsed ? 'collapsed' : ''}`}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </button>
+      </div>
 
       <div className="settings-panel-content">
         {/* Font Family */}
@@ -192,11 +160,27 @@ export function SettingsPanel({
             <span>{MIN_FONT_SIZE}px</span>
             <span>{MAX_FONT_SIZE}px</span>
           </div>
-          {settings.fontSize === MIN_FONT_SIZE && (
-            <div className="settings-hint warning">
-              Minimum font size reached
-            </div>
-          )}
+        </div>
+
+        {/* Detail Level / Target Resolution */}
+        <div className="settings-group">
+          <div className="settings-label-row">
+            <label className="settings-label">Detail Level</label>
+            <span className="settings-value">{settings.targetResolution}px</span>
+          </div>
+          <input
+            type="range"
+            min={IMAGE_CONSTRAINTS.MIN_SIZE}
+            max={IMAGE_CONSTRAINTS.MAX_SIZE}
+            step={100}
+            value={settings.targetResolution}
+            onChange={handleTargetResolutionChange}
+            className="settings-slider"
+          />
+          <div className="settings-slider-labels">
+            <span>Less detail</span>
+            <span>More detail</span>
+          </div>
         </div>
 
         {/* Background Color */}

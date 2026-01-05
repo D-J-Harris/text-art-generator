@@ -1,0 +1,24 @@
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <!-- Cream paper -->
+  <rect width="256" height="256" rx="40" fill="#F6F1E7"></rect>
+
+  <!-- Ink color -->
+  <g fill="#2B2A28">
+
+    <!-- Image container -->
+    <rect x="48" y="48" width="160" height="104" rx="20"></rect>
+
+    <!-- Text lines (left-aligned with image) -->
+    <rect x="48" y="168" width="104" height="14" rx="7"></rect>
+    <rect x="48" y="190" width="136" height="14" rx="7"></rect>
+
+  </g>
+
+  <!-- Image placeholder symbol (negative space) -->
+  <g stroke="#F6F1E7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95">
+    <!-- Mountains -->
+    <path d="M 68 128 L 96 96 L 120 120 L 148 88 L 188 128"></path>
+    <!-- Sun -->
+    <circle cx="112" cy="80" r="10"></circle>
+  </g>
+</svg>

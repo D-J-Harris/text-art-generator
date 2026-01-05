@@ -1,0 +1,58 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="1200" height="630" fill="#121212"/>
+
+  <!-- Subtle grid pattern -->
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="none"/>
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1a1a1a" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+
+  <!-- Icon (centered left area) -->
+  <g transform="translate(180, 165)">
+    <!-- Cream paper -->
+    <rect width="300" height="300" rx="48" fill="#F6F1E7"/>
+
+    <!-- Ink color -->
+    <g fill="#2B2A28">
+      <!-- Image container -->
+      <rect x="56" y="56" width="188" height="122" rx="24"/>
+      <!-- Text lines -->
+      <rect x="56" y="197" width="122" height="16" rx="8"/>
+      <rect x="56" y="223" width="160" height="16" rx="8"/>
+    </g>
+
+    <!-- Image placeholder symbol -->
+    <g stroke="#F6F1E7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95">
+      <path d="M 80 150 L 112 112 L 141 140 L 174 103 L 220 150"/>
+      <circle cx="131" cy="94" r="12"/>
+    </g>
+  </g>
+
+  <!-- Text content -->
+  <g fill="#ffffff">
+    <!-- Title -->
+    <text x="560" y="270" font-family="system-ui, -apple-system, sans-serif" font-size="72" font-weight="700">Text Art</text>
+
+    <!-- Subtitle -->
+    <text x="560" y="340" font-family="system-ui, -apple-system, sans-serif" font-size="32" fill="#888888">Transform images into text-based art</text>
+
+    <!-- Feature pills -->
+    <g font-family="system-ui, -apple-system, sans-serif" font-size="20">
+      <rect x="560" y="380" width="140" height="40" rx="20" fill="#1a1a1a" stroke="#333" stroke-width="1"/>
+      <text x="630" y="407" text-anchor="middle" fill="#888">Upload Image</text>
+
+      <rect x="720" y="380" width="120" height="40" rx="20" fill="#1a1a1a" stroke="#333" stroke-width="1"/>
+      <text x="780" y="407" text-anchor="middle" fill="#888">Add Text</text>
+
+      <rect x="860" y="380" width="160" height="40" rx="20" fill="#1a1a1a" stroke="#333" stroke-width="1"/>
+      <text x="940" y="407" text-anchor="middle" fill="#888">Download PNG</text>
+    </g>
+  </g>
+
+  <!-- Accent line -->
+  <rect x="560" y="290" width="80" height="4" rx="2" fill="#646cff"/>
+</svg>

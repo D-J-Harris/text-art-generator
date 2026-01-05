@@ -38,6 +38,8 @@ export function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
 
 /**
  * Validates image dimensions and returns any warnings
+ * Small images are auto-upscaled without warning
+ * Only large images trigger a warning (for performance)
  */
 export function validateImageDimensions(
   width: number,
@@ -48,13 +50,12 @@ export function validateImageDimensions(
 
   const { MIN_SIZE, MAX_SIZE } = IMAGE_CONSTRAINTS;
 
+  // Small images are silently upscaled - no warning needed
   if (width < MIN_SIZE || height < MIN_SIZE) {
-    warnings.push(
-      `Image is smaller than ${MIN_SIZE}x${MIN_SIZE}px. It will be scaled up, which may affect quality.`
-    );
     needsResize = true;
   }
 
+  // Large images get a warning since downscaling affects quality
   if (width > MAX_SIZE || height > MAX_SIZE) {
     warnings.push(
       `Image is larger than ${MAX_SIZE}x${MAX_SIZE}px. It will be scaled down to improve performance.`

@@ -2,77 +2,59 @@
  * ImageUploader Component
  *
  * Handles image upload via drag-drop or file picker, validates image type and size,
- * shows dismissible warning modals for resize operations, and displays a preview thumbnail.
+ * and displays a preview thumbnail. Resolution scaling is handled by App.tsx.
  */
 
-import { useState, useRef, useCallback, type DragEvent, type ChangeEvent } from 'react';
-import { loadImageFromFile, isValidImageType, validateImageDimensions, resizeImage } from '../utils/imageUtils';
-import { getImageDataFromImage } from '../utils/canvasUtils';
-import { IMAGE_CONSTRAINTS } from '../types';
+import { useState, useRef, useCallback, useEffect, type DragEvent, type ChangeEvent } from 'react';
+import { loadImageFromFile, isValidImageType } from '../utils/imageUtils';
 import './ImageUploader.css';
 
 interface ImageUploaderProps {
-  onImageLoad: (image: HTMLImageElement, imageData: ImageData) => void;
+  onImageLoad: (image: HTMLImageElement) => void;
   currentImage: HTMLImageElement | null;
+  onError?: (message: string) => void;
+  onClearImage?: () => void;
 }
 
-interface WarningModal {
-  isOpen: boolean;
-  message: string;
-  type: 'small' | 'large' | null;
-}
+const SAMPLE_IMAGES = [
+  { src: '/images/fuji.jpg', label: 'Mountain' },
+  { src: '/images/music.jpg', label: 'Music' },
+  { src: '/images/twist.jpg', label: 'Abstract' },
+];
 
-export function ImageUploader({ onImageLoad, currentImage }: ImageUploaderProps) {
+export function ImageUploader({ onImageLoad, currentImage, onError, onClearImage }: ImageUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingInternal, setIsLoadingInternal] = useState(false);
+  const [showLoading, setShowLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warningModal, setWarningModal] = useState<WarningModal>({
-    isOpen: false,
-    message: '',
-    type: null,
-  });
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pendingImageRef = useRef<HTMLImageElement | null>(null);
+  const loadingTimerRef = useRef<number | null>(null);
 
-  // Define finalizeImage first since it's used by processImage
-  const finalizeImage = useCallback((img: HTMLImageElement) => {
-    try {
-      // Resize if needed
-      const { needsResize } = validateImageDimensions(
-        img.naturalWidth,
-        img.naturalHeight
-      );
-
-      let imageData: ImageData;
-
-      if (needsResize) {
-        const resizedCanvas = resizeImage(img);
-        const ctx = resizedCanvas.getContext('2d');
-        if (!ctx) throw new Error('Failed to get canvas context');
-        imageData = ctx.getImageData(0, 0, resizedCanvas.width, resizedCanvas.height);
-
-        // Create a new image element from the resized canvas
-        const resizedImg = new Image();
-        resizedImg.src = resizedCanvas.toDataURL();
-        resizedImg.onload = () => {
-          onImageLoad(resizedImg, imageData);
-        };
-        // Fallback in case onload doesn't fire (data URL should be immediate)
-        onImageLoad(img, imageData);
-      } else {
-        imageData = getImageDataFromImage(img);
-        onImageLoad(img, imageData);
+  // Only show loading UI after a delay to prevent jitter on fast loads
+  useEffect(() => {
+    if (isLoadingInternal) {
+      loadingTimerRef.current = window.setTimeout(() => {
+        setShowLoading(true);
+      }, 150);
+    } else {
+      if (loadingTimerRef.current) {
+        clearTimeout(loadingTimerRef.current);
+        loadingTimerRef.current = null;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to process image');
-    } finally {
-      setIsLoading(false);
+      setShowLoading(false);
     }
-  }, [onImageLoad]);
+    return () => {
+      if (loadingTimerRef.current) {
+        clearTimeout(loadingTimerRef.current);
+      }
+    };
+  }, [isLoadingInternal]);
+
+  const isLoading = showLoading;
 
   const processImage = useCallback(async (file: File) => {
     setError(null);
-    setIsLoading(true);
+    setIsLoadingInternal(true);
 
     try {
       // Validate file type
@@ -88,48 +70,15 @@ export function ImageUploader({ onImageLoad, currentImage }: ImageUploaderProps)
 
       // Load the image
       const img = await loadImageFromFile(file);
-
-      // Validate dimensions
-      const { warnings, needsResize } = validateImageDimensions(
-        img.naturalWidth,
-        img.naturalHeight
-      );
-
-      if (needsResize && warnings.length > 0) {
-        // Store the image and show warning modal
-        pendingImageRef.current = img;
-        const isSmall = img.naturalWidth < IMAGE_CONSTRAINTS.MIN_SIZE ||
-                        img.naturalHeight < IMAGE_CONSTRAINTS.MIN_SIZE;
-        setWarningModal({
-          isOpen: true,
-          message: warnings[0],
-          type: isSmall ? 'small' : 'large',
-        });
-        setIsLoading(false);
-        return;
-      }
-
-      // No resize needed, process directly
-      finalizeImage(img);
+      onImageLoad(img);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load image');
-      setIsLoading(false);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to load image';
+      setError(errorMessage);
+      onError?.(errorMessage);
+    } finally {
+      setIsLoadingInternal(false);
     }
-  }, [finalizeImage]);
-
-  const handleWarningConfirm = useCallback(() => {
-    setWarningModal({ isOpen: false, message: '', type: null });
-    if (pendingImageRef.current) {
-      setIsLoading(true);
-      finalizeImage(pendingImageRef.current);
-      pendingImageRef.current = null;
-    }
-  }, [finalizeImage]);
-
-  const handleWarningDismiss = useCallback(() => {
-    setWarningModal({ isOpen: false, message: '', type: null });
-    pendingImageRef.current = null;
-  }, []);
+  }, [onImageLoad, onError]);
 
   const handleDragEnter = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -174,6 +123,30 @@ export function ImageUploader({ onImageLoad, currentImage }: ImageUploaderProps)
     fileInputRef.current?.click();
   }, []);
 
+  const loadSampleImage = useCallback(async (src: string) => {
+    setError(null);
+    setIsLoadingInternal(true);
+
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Failed to load sample image'));
+        img.src = src;
+      });
+
+      onImageLoad(img);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to load sample image';
+      setError(errorMessage);
+      onError?.(errorMessage);
+    } finally {
+      setIsLoadingInternal(false);
+    }
+  }, [onImageLoad, onError]);
+
   return (
     <div className="image-uploader">
       <label className="image-uploader-label">Source Image</label>
@@ -211,6 +184,22 @@ export function ImageUploader({ onImageLoad, currentImage }: ImageUploaderProps)
               className="image-uploader-thumbnail"
             />
             <span className="image-uploader-change">Click or drop to change</span>
+            {onClearImage && (
+              <button
+                type="button"
+                className="image-uploader-clear-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClearImage();
+                }}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+                Clear
+              </button>
+            )}
           </div>
         ) : (
           <div className="image-uploader-placeholder">
@@ -238,44 +227,29 @@ export function ImageUploader({ onImageLoad, currentImage }: ImageUploaderProps)
         )}
       </div>
 
+      {/* Sample Images */}
+      <div className="sample-images">
+        <span className="sample-images-label">Or try a sample:</span>
+        <div className="sample-images-grid">
+          {SAMPLE_IMAGES.map((sample) => (
+            <button
+              key={sample.src}
+              type="button"
+              className="sample-image-btn"
+              onClick={() => loadSampleImage(sample.src)}
+              disabled={isLoading}
+              aria-label={`Use ${sample.label} sample image`}
+            >
+              <img src={sample.src} alt={sample.label} className="sample-image-thumb" />
+              <span className="sample-image-label">{sample.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {error && (
         <div className="image-uploader-error">
           {error}
-        </div>
-      )}
-
-      {/* Warning Modal */}
-      {warningModal.isOpen && (
-        <div className="modal-overlay" onClick={handleWarningDismiss}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-icon">
-              {warningModal.type === 'small' ? (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                  <line x1="12" y1="9" x2="12" y2="13" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-              )}
-            </div>
-            <h3 className="modal-title">
-              {warningModal.type === 'small' ? 'Image Too Small' : 'Image Too Large'}
-            </h3>
-            <p className="modal-message">{warningModal.message}</p>
-            <div className="modal-actions">
-              <button className="modal-btn modal-btn-secondary" onClick={handleWarningDismiss}>
-                Cancel
-              </button>
-              <button className="modal-btn modal-btn-primary" onClick={handleWarningConfirm}>
-                Continue Anyway
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>

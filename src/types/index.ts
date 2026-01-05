@@ -5,6 +5,7 @@ export interface AppSettings {
   brightness: number;
   contrast: number;
   repeatText: boolean;
+  targetResolution: number;
 }
 
 export interface AppState {
@@ -23,14 +24,15 @@ export interface RenderResult {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   fontFamily: 'monospace',
-  fontSize: 10,
+  fontSize: 8,
   backgroundColor: '#000000',
   brightness: 100,
   contrast: 100,
-  repeatText: false,
+  repeatText: true,
+  targetResolution: 1500,
 };
 
 export const IMAGE_CONSTRAINTS = {
-  MIN_SIZE: 200,
-  MAX_SIZE: 2000,
+  MIN_SIZE: 1000,
+  MAX_SIZE: 3000,
 };

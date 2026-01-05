@@ -1,17 +1,89 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 import { useTextArtRenderer } from './hooks/useTextArtRenderer';
-import { ImageUploader, TextInput, SettingsPanel } from './components';
-import { DEFAULT_SETTINGS, type AppSettings } from './types';
+import { ImageUploader, TextInput, SettingsPanel, Toast } from './components';
+import type { ToastMessage } from './components';
+import { DEFAULT_SETTINGS, IMAGE_CONSTRAINTS, type AppSettings } from './types';
 
-const SAMPLE_TEXT = `Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.`;
+const SAMPLE_TEXT = `The quick brown fox jumps over the lazy dog. She sells seashells by the seashore. How much wood would a woodchuck chuck if a woodchuck could chuck wood? Peter Piper picked a peck of pickled peppers. All that glitters is not gold. A journey of a thousand miles begins with a single step. To be or not to be, that is the question. It was the best of times, it was the worst of times.`;
+
+// Check if Web Share API supports file sharing (iOS/mobile)
+const canShareFiles = (() => {
+  if (typeof navigator === 'undefined' || !navigator.share || !navigator.canShare) {
+    return false;
+  }
+  try {
+    return navigator.canShare({ files: [new File([], 'test.png', { type: 'image/png' })] });
+  } catch {
+    return false;
+  }
+})();
 
 function App() {
   const [sourceImage, setSourceImage] = useState<HTMLImageElement | null>(null);
   const [imageData, setImageData] = useState<ImageData | null>(null);
   const [text, setText] = useState(SAMPLE_TEXT);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const previewRef = useRef<HTMLDivElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+
+  // Toast helpers
+  const addToast = useCallback((type: ToastMessage['type'], message: string) => {
+    const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+    setToasts((prev) => [...prev, { id, type, message }]);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const handleImageError = useCallback((message: string) => {
+    addToast('error', message);
+  }, [addToast]);
+
+  // Process image at target resolution
+  const processImageAtResolution = useCallback((img: HTMLImageElement, targetRes: number): ImageData => {
+    let { naturalWidth: width, naturalHeight: height } = img;
+    const maxSize = IMAGE_CONSTRAINTS.MAX_SIZE;
+
+    // Scale to target resolution (use larger dimension)
+    const currentMax = Math.max(width, height);
+    if (currentMax !== targetRes) {
+      const scale = targetRes / currentMax;
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+    }
+
+    // Clamp to max size
+    if (width > maxSize || height > maxSize) {
+      const scale = Math.min(maxSize / width, maxSize / height);
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Failed to get canvas context');
+    ctx.drawImage(img, 0, 0, width, height);
+    return ctx.getImageData(0, 0, width, height);
+  }, []);
+
+  // Re-process image when source or targetResolution changes
+  useEffect(() => {
+    if (!sourceImage) {
+      setImageData(null);
+      return;
+    }
+    try {
+      const newImageData = processImageAtResolution(sourceImage, settings.targetResolution);
+      setImageData(newImageData);
+    } catch (err) {
+      console.error('Failed to process image:', err);
+    }
+  }, [sourceImage, settings.targetResolution, processImageAtResolution]);
 
   // Get image dimensions for child components
   const imageWidth = imageData?.width ?? null;
@@ -26,23 +98,32 @@ function App() {
 
   // Update preview when canvas changes
   useEffect(() => {
-    if (canvas && previewRef.current) {
-      // Clear existing content
-      previewRef.current.innerHTML = '';
-      // Clone and append the canvas
-      const displayCanvas = canvas.cloneNode(true) as HTMLCanvasElement;
-      const ctx = displayCanvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(canvas, 0, 0);
-      }
-      displayCanvas.className = 'preview-canvas';
-      previewRef.current.appendChild(displayCanvas);
+    if (!canvasContainerRef.current) return;
+
+    // Clear the canvas container
+    canvasContainerRef.current.innerHTML = '';
+
+    // If no canvas, just leave it empty
+    if (!canvas) return;
+
+    // Clone and add new canvas
+    const displayCanvas = canvas.cloneNode(true) as HTMLCanvasElement;
+    const ctx = displayCanvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(canvas, 0, 0);
     }
+    displayCanvas.className = 'preview-canvas';
+    canvasContainerRef.current.appendChild(displayCanvas);
   }, [canvas]);
 
-  const handleImageLoad = useCallback((image: HTMLImageElement, data: ImageData) => {
+  const handleImageLoad = useCallback((image: HTMLImageElement) => {
     setSourceImage(image);
-    setImageData(data);
+    // imageData will be set by the useEffect when sourceImage changes
+  }, []);
+
+  const handleClearImage = useCallback(() => {
+    setSourceImage(null);
+    setImageData(null);
   }, []);
 
   const handleTextChange = useCallback((newText: string) => {
@@ -61,26 +142,52 @@ function App() {
     setSettings((prev) => ({ ...prev, [key]: value }));
   }, []);
 
-  const handleDownload = useCallback(() => {
+  const handleDownload = useCallback(async () => {
     if (!canvas) return;
 
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'text-art.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 'image/png');
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((b) => resolve(b), 'image/png');
+    });
+
+    if (!blob) return;
+
+    // Try iOS/mobile share sheet first if available
+    if (navigator.share && navigator.canShare) {
+      try {
+        const file = new File([blob], 'text-art.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Text Art',
+          });
+          return;
+        }
+      } catch (err) {
+        // User cancelled or share failed, fall through to download
+        if (err instanceof Error && err.name !== 'AbortError') {
+          console.warn('Share failed, falling back to download:', err);
+        }
+      }
+    }
+
+    // Fallback to direct download
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'text-art.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }, [canvas]);
 
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Text Art Generator</h1>
+        <div className="app-header-content">
+          <img src="/icons/icon.svg" alt="Text Art" className="app-logo" />
+          <h1>Text Art</h1>
+        </div>
         <p>Transform images into text-based art</p>
       </header>
 
@@ -90,6 +197,8 @@ function App() {
           <ImageUploader
             onImageLoad={handleImageLoad}
             currentImage={sourceImage}
+            onError={handleImageError}
+            onClearImage={handleClearImage}
           />
 
           {/* Text Input */}
@@ -141,6 +250,8 @@ function App() {
                 <span>Upload an image to see the text art preview</span>
               </div>
             )}
+            {/* Canvas is rendered here via ref to avoid React conflicts */}
+            <div ref={canvasContainerRef} style={{ display: imageData ? 'contents' : 'none' }} />
             {isRendering && (
               <div className="loading-overlay">
                 <div className="loading-spinner" />
@@ -156,26 +267,39 @@ function App() {
               onClick={handleDownload}
               disabled={!canvas || isRendering}
             >
-              <svg
-                className="download-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Download PNG
+              {canShareFiles ? (
+                <svg
+                  className="download-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+              ) : (
+                <svg
+                  className="download-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              )}
+              {canShareFiles ? 'Save / Share' : 'Download PNG'}
             </button>
           </div>
-
-          <p className="info-text">
-            The text is colored by sampling the pixel color at each character position from the source image.
-          </p>
         </section>
       </main>
+
+      {/* Toast notifications */}
+      <Toast toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }
